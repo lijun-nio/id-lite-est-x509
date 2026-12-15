@@ -63,7 +63,7 @@ The responses to the RFC 7030 operations `cacerts` ({{RFC7030, Section 4.1.3}}),
 
 What the wrapper does add is a parsing requirement.  An EST client that otherwise handles only X.509 certificates and PEM-encoded data needs a CMS parser for this layer alone.  For example, the Go standard library parses DER- and PEM-encoded certificates but has no CMS parser.  \[TBD: deployments or client stacks in which a CMS parser is unavailable or unwanted.]
 
-Other IETF certificate management protocols already deliver certificates without this wrapper.  ACME returns certificates as `application/pem-certificate-chain` by default ({{RFC8555, Section 7.4.2}}).  EST-coaps {{RFC9148}} defines Content-Format 287 (`application/pkix-cert`) for a single certificate ({{RFC9148, Section 4.3}}), but RFC 9148 specifies EST for CoAP-based networks and does not define HTTPS operations.  This document gives EST clients over HTTPS the same option.  The relationship with RFC 9148 is discussed in {{rfc9148-comparison}}.
+Other IETF certificate management protocols already deliver certificates without this wrapper.  ACME returns certificates as `application/pem-certificate-chain` by default ({{RFC8555, Section 7.4.2}}).  EST-coaps {{RFC9148}} defines Content-Format 287 (`application/pkix-cert`) for a single certificate ({{RFC9148, Section 4.3}}), but RFC 9148 specifies EST for CoAP-based networks and does not define HTTPS operations.  This document gives EST clients over HTTPS the same option.  The relationship with RFC 9148 is discussed in {{why-new-operations}} and {{rfc9148-comparison}}.
 
 This document also addresses two functional gaps.  First, {{RFC7030}} provides no means for an EST client to discover whether an EST server supports a given operation, so an EST client would otherwise need to rely on out-of-band configuration or probing.  The `ucacaps` operation enables the client to discover server support explicitly.  Second, {{RFC7030}} does not define in-band CRL metadata or retrieval operations; revocation information is normally obtained from CRL Distribution Point (CDP) URIs carried in certificates.  \[TBD: deployments in which the CDP is unreachable or absent, and why OCSP {{RFC6960}}, including its lightweight profile {{RFC9919}}, does not fit them.]  The `ucrlinfo` operation supports lightweight freshness checks, and the `ucrl` operation provides an EST-based retrieval path when the full CRL is needed.  The relationship with the `crls` operation of {{RFC8295}} is discussed in {{rfc8295-comparison}}.
 
@@ -90,6 +90,18 @@ These eight operations fall into four categories: capability discovery (`ucacaps
 The "u" prefix is used consistently across all eight new operations.  For the six operations whose responses carry DER or PEM payloads (`ucacert`, `ucacerts`, `ucrl`, `usimpleenroll`, `usimplereenroll`, `userverkeygen`), it denotes "unencapsulated": their responses carry DER or PEM payloads without a CMS wrapper.  For `ucacaps` (capability discovery) and `ucrlinfo` (CRL metadata), there is no CMS equivalent; the "u" prefix is used solely to maintain a consistent naming convention with the other operations in this document.
 
 All security requirements imposed by {{RFC7030}} on the corresponding RFC 7030 operations (`cacerts`, `simpleenroll`, `simplereenroll`, `serverkeygen`) apply equally to the corresponding operations defined in this document.  Refer to {{security}} for security considerations specific to these new operations.
+
+## Why New Operations Rather Than Content Negotiation {#why-new-operations}
+
+EST-coaps lets a client select the format of a certificate response with the CoAP Accept Option ({{RFC9148, Section 4.3}}).  This document defines new operations instead, for three reasons.
+
+First, {{RFC7030}} defines neither content negotiation nor a way to discover which media types an EST server can return, and an HTTP server may disregard an Accept header field that it cannot satisfy ({{RFC9110, Section 12.4.1}}).  For `simpleenroll` and `simplereenroll`, an EST client would learn that its Accept header field had been disregarded only after the CA had issued the certificate, and then in a format that the client cannot parse.  An EST server that does not support an operation defined in this document rejects the request, typically with HTTP 404 (Not Found), before any certificate is issued.
+
+Second, several operations are not alternative formats of an RFC 7030 operation.  `ucacaps`, `ucrlinfo`, and `ucrl` have no RFC 7030 counterpart.  `ucacert` returns the issuing CA certificate, which the `cacerts` response contains but does not identify.  `userverkeygen` differs from `serverkeygen` in processing as well as in format: it does not support additional encryption of the returned private key ({{userverkeygen-request}}).
+
+Third, specifying content negotiation for the RFC 7030 operations would change the behavior of those operations, whereas new operations leave RFC 7030 and its deployed implementations unchanged.  Each operation defined in this document also has a single success response format, so an EST client that finds an operation listed in the `ucacaps` response ({{ucacaps-response}}) knows what it will receive.
+
+An EST server can additionally offer RFC 9148-style content negotiation on the RFC 7030 operations; this document does not specify such negotiation.
 
 # Conventions and Definitions {#conventions}
 
@@ -999,7 +1011,7 @@ The main differences are summarized in {{tab-rfc8295-comparison}}.
 
 RFC 9148 defines EST-coaps: a profile and transport mapping that carries EST messages over secure CoAP instead of HTTPS.  It changes the transfer substrate by using CoAP, DTLS, short CoAP resource paths, CoAP resource discovery, CoAP Block-Wise Transfer, and CoAP Content-Format identifiers.
 
-RFC 9148 is important prior art for reducing EST payload overhead.  In particular, it defines Content-Format 287 for `application/pkix-cert`, allowing a client to request a single DER-encoded certificate rather than a CMS `certs-only` object for certificate-returning EST-coaps functions.  RFC 9148 performs this selection with CoAP content negotiation, using the Accept Option, rather than by defining separate resources for each response format.
+RFC 9148 is important prior art for reducing EST payload overhead.  In particular, it defines Content-Format 287 for `application/pkix-cert`, allowing a client to request a single DER-encoded certificate rather than a CMS `certs-only` object for certificate-returning EST-coaps functions.  RFC 9148 performs this selection with CoAP content negotiation, using the Accept Option, rather than by defining separate resources for each response format.  {{why-new-operations}} explains why this document defines separate operations instead.
 
 This document addresses a related but different problem.  It keeps the HTTPS-based EST model of {{RFC7030}} and defines additional EST operations with simpler response payloads.  The goal is to reduce application-layer parsing requirements for EST clients that still use HTTP/TLS and to add operations that are not present in RFC 7030 or RFC 9148.
 
@@ -1051,6 +1063,7 @@ XiPKI:
 {:numbered="false"}
 
 - Introduction: rewrote the motivation (what the certs-only CMS wrapper does and does not provide, and the precedents in ACME and EST-coaps), and stated the scope with respect to certificate requests.
+- Added a section explaining why this document defines new operations rather than content negotiation on the RFC 7030 operations.
 - References: added RFC 6960 and RFC 9919; removed RFC 7228.
 
 ## Changes since -01
