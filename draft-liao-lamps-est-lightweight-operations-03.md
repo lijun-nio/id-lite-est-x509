@@ -41,10 +41,11 @@ normative:
 
 informative:
   RFC6838:
-  RFC7228:
+  RFC6960:
   RFC7925:
   RFC7942:
   RFC9148:
+  RFC9919:
 
 --- abstract
 
@@ -56,11 +57,19 @@ This document defines eight new operations for the Enrollment over Secure Transp
 
 Enrollment over Secure Transport (EST) {{RFC7030}} defines a set of HTTPS-based operations for certificate enrollment and management.  An EST server sits between a Certification Authority (CA) and an EST client and performs Registration Authority (RA) functions, as described in {{RFC7030, Section 1}}.  {{RFC8951}} updates RFC 7030 to clarify EST transfer-encoding behavior and ASN.1 details.  {{RFC9908}} further updates RFC 7030 and RFC 9148 to clarify and enhance the `csrattrs` definition.
 
-The responses to the standard EST operations (`cacerts`, `simpleenroll`, `simplereenroll`, and `serverkeygen`) are encapsulated in Cryptographic Message Syntax (CMS) structures {{RFC5652}}, specifically using the `application/pkcs7-mime; smime-type=certs-only` content type.  While CMS provides a well-established container format, parsing it requires code that may be unnecessary or unavailable in some EST deployments {{RFC7228}}.
+## Motivation {#motivation}
 
-EST-coaps {{RFC9148}} addresses EST over CoAP and DTLS by defining shorter resource paths, using CoAP Block-Wise Transfer for fragmentation, and allowing binary ASN.1 payloads.  It also defines Content-Format 287 (`application/pkix-cert`) as a non-CMS single-certificate response format that can be selected using CoAP content negotiation.  However, RFC 9148 primarily specifies EST semantics for CoAP-based networks and does not define the HTTPS operations or the CRL metadata and retrieval operations defined in this document.  The relationship with RFC 9148 is discussed in {{rfc9148-comparison}}.
+The responses to the RFC 7030 operations `cacerts` ({{RFC7030, Section 4.1.3}}), `simpleenroll` and `simplereenroll` ({{RFC7030, Section 4.2.3}}), and `serverkeygen` ({{RFC7030, Section 4.4.2}}) carry certificates in a certs-only CMC Simple PKI Response, which is a Cryptographic Message Syntax (CMS) SignedData {{RFC5652}} sent with the media type `application/pkcs7-mime; smime-type=certs-only`.  This wrapper adds no protection: a certs-only response is a SignedData without signers ({{RFC5652, Section 5.2}}), so the integrity and authenticity of the response rest on TLS alone.  The wrapper also loses information: the certificates are carried as a SET ({{RFC5652, Section 10.2.3}}), so an EST client receives them in no defined order and has to build the certificate chain and identify any root CA key update certificates itself.
 
-This document also addresses two functional gaps.  First, {{RFC7030}} provides no means for an EST client to discover whether an EST server supports a given operation, so an EST client would otherwise need to rely on out-of-band configuration or probing.  The `ucacaps` operation enables the client to discover server support explicitly.  Second, {{RFC7030}} does not define in-band CRL metadata or retrieval operations; revocation information is normally obtained from CRL Distribution Point (CDP) URIs carried in certificates.  The `ucrlinfo` operation supports lightweight freshness checks, and the `ucrl` operation provides an EST-based retrieval path when the full CRL is needed.
+What the wrapper does add is a parsing requirement.  An EST client that otherwise handles only X.509 certificates and PEM-encoded data needs a CMS parser for this layer alone.  For example, the Go standard library parses DER- and PEM-encoded certificates but has no CMS parser.  \[TBD: deployments or client stacks in which a CMS parser is unavailable or unwanted.]
+
+Other IETF certificate management protocols already deliver certificates without this wrapper.  ACME returns certificates as `application/pem-certificate-chain` by default ({{RFC8555, Section 7.4.2}}).  EST-coaps {{RFC9148}} defines Content-Format 287 (`application/pkix-cert`) for a single certificate ({{RFC9148, Section 4.3}}), but RFC 9148 specifies EST for CoAP-based networks and does not define HTTPS operations.  This document gives EST clients over HTTPS the same option.  The relationship with RFC 9148 is discussed in {{rfc9148-comparison}}.
+
+This document also addresses two functional gaps.  First, {{RFC7030}} provides no means for an EST client to discover whether an EST server supports a given operation, so an EST client would otherwise need to rely on out-of-band configuration or probing.  The `ucacaps` operation enables the client to discover server support explicitly.  Second, {{RFC7030}} does not define in-band CRL metadata or retrieval operations; revocation information is normally obtained from CRL Distribution Point (CDP) URIs carried in certificates.  \[TBD: deployments in which the CDP is unreachable or absent, and why OCSP {{RFC6960}}, including its lightweight profile {{RFC9919}}, does not fit them.]  The `ucrlinfo` operation supports lightweight freshness checks, and the `ucrl` operation provides an EST-based retrieval path when the full CRL is needed.  The relationship with the `crls` operation of {{RFC8295}} is discussed in {{rfc8295-comparison}}.
+
+This document is limited to response formats, capability discovery, and CRL distribution.  It does not change how certificate requests are formed, except for the `id-alg-empty-publickey` placeholder used in server-side key generation requests ({{empty-publickey}}).  Limitations of the PKCS#10 format {{RFC2986}} itself, such as proof of possession for keys that cannot sign, are out of scope.
+
+## Overview of the New Operations {#ops-overview}
 
 This document adds eight new operations to {{RFC7030, Section 4}} (Protocol Exchange Details), as summarized in {{tab-ops-overview}}:
 
@@ -1037,6 +1046,12 @@ XiPKI:
 {:unnumbered}
 
 > **RFC Editor's Note:** Please remove this section before publication.
+
+## Changes since -02
+{:numbered="false"}
+
+- Introduction: rewrote the motivation (what the certs-only CMS wrapper does and does not provide, and the precedents in ACME and EST-coaps), and stated the scope with respect to certificate requests.
+- References: added RFC 6960 and RFC 9919; removed RFC 7228.
 
 ## Changes since -01
 {:numbered="false"}
