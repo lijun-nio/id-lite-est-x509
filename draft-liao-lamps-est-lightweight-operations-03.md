@@ -35,17 +35,20 @@ normative:
   RFC8951:
   RFC9110:
   RFC9111:
+  RFC9266:
   RFC9810:
   RFC9908:
   RFC9925:
 
 informative:
   I-D.ietf-lamps-attestation-freshness:
+  RFC5929:
   RFC6838:
   RFC6960:
   RFC7925:
   RFC7942:
   RFC9148:
+  RFC9846:
   RFC9919:
 
 --- abstract
@@ -493,9 +496,9 @@ The enrollment operations defined in this section (`usimpleenroll`, `usimplereen
 
 Unless stated otherwise, the enrollment operations defined in this section follow the processing rules of the corresponding operations in {{RFC7030}}.  In particular:
 
-- Linking identity and POP: {{RFC7030, Section 3.5}} applies to `usimpleenroll` and `usimplereenroll`.  EST clients SHOULD include the tls-unique value in the challenge-password attribute of the CSR, and if it is present, the EST server MUST verify it.  The EST server MAY reject requests without this information, as indicated by server policy.  This mechanism does not apply to `userverkeygen`, whose CSR carries no PoP signature ({{userverkeygen-request}}).
+- Linking identity and POP: {{RFC7030, Section 3.5}} applies to `usimpleenroll` and `usimplereenroll`, with one change for TLS 1.3.  The tls-unique channel binding ({{RFC5929}}) that RFC 7030 uses is not defined for TLS 1.3 ({{RFC9846, Appendix C.5}}).  On a TLS 1.3 connection, the tls-exporter channel binding ({{RFC9266, Section 2}}) is used instead of tls-unique; it is base64 encoded and placed in the challenge-password attribute in the same way as the tls-unique value in {{RFC7030, Section 3.5}}.  This is the approach that {{RFC9148, Section 3}} takes for DTLS 1.3.  In this document, "channel binding value" means the tls-unique value on a TLS 1.2 connection and the tls-exporter value on a TLS 1.3 connection.  EST clients SHOULD include the channel binding value in the challenge-password attribute of the CSR, and if it is present, the EST server MUST verify it.  The EST server MAY reject requests without this information, as indicated by server policy.  This mechanism does not apply to `userverkeygen`, whose CSR carries no PoP signature ({{userverkeygen-request}}).
 
-- Deferred processing: As specified in {{RFC7030, Section 4.2.3}}, an EST server MAY respond with HTTP 202 (Accepted) when the request has been accepted for processing but the certificate is not yet available, for example because manual approval is required.  The response MUST include a `Retry-After` header field ({{RFC9110, Section 10.2.3}}).  The EST client MUST wait at least the specified time before repeating the same request, and the EST server is responsible for maintaining the state needed to recognize the repeated request.  If the CSR includes tls-unique information and the client repeats the request in a new TLS session, the CSR has to be recreated as described in {{RFC7030, Section 4.2.3}}.
+- Deferred processing: As specified in {{RFC7030, Section 4.2.3}}, an EST server MAY respond with HTTP 202 (Accepted) when the request has been accepted for processing but the certificate is not yet available, for example because manual approval is required.  The response MUST include a `Retry-After` header field ({{RFC9110, Section 10.2.3}}).  The EST client MUST wait at least the specified time before repeating the same request, and the EST server is responsible for maintaining the state needed to recognize the repeated request.  If the CSR includes a channel binding value and the client repeats the request in a new TLS session, the CSR has to be recreated as described in {{RFC7030, Section 4.2.3}}.
 
 - Error responses: As specified in {{RFC7030, Section 4.2.3}}, the EST server MUST answer with a suitable 4xx or 5xx HTTP status code when a problem occurs.  Because the operations in this document are intended for EST clients that do not implement CMS, the EST server SHOULD NOT convey errors as a CMC Simple PKI Response.  Instead, the response body SHOULD be a human-readable error message with the Content-Type `text/plain`, describing why the request was rejected.
 
@@ -1099,6 +1102,7 @@ XiPKI:
 - References: added RFC 6960 and RFC 9919; removed RFC 7228.
 - IANA: requested registration of the eight path segments in the "EST Well-Known URI Path Segments" registry.
 - `dp` parameter: clarified that the encoded value excludes the explicit `[0]` tag of the `distributionPoint` field, and added an example.
+- Linking identity and POP: specified tls-exporter (RFC 9266) on TLS 1.3, where tls-unique is not defined.
 
 ## Changes since -01
 {:numbered="false"}
