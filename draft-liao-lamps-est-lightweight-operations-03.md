@@ -161,7 +161,7 @@ Consistent with {{RFC8951, Section 3}}, the operations defined in this document 
 
 For POST operations that submit a PKCS#10 CSR, the request body MUST be the base64 encoding ({{RFC4648, Section 4}}) of the DER-encoded PKCS#10 object.
 
-Senders MUST NOT include a `Content-Transfer-Encoding` header.  Receivers MUST ignore any `Content-Transfer-Encoding` header that is present.  As specified in {{RFC8951, Section 3.1}}, receivers SHOULD tolerate white space (CR, LF, space, and tab) in base64-encoded bodies; senders are not required to insert any white space.
+Senders SHOULD NOT include a `Content-Transfer-Encoding` header.  Receivers MUST ignore any `Content-Transfer-Encoding` header that is present, as {{RFC8951, Section 3}} requires, so a sender that reuses request code written for {{RFC7030}} and still includes the header remains interoperable.  As specified in {{RFC8951, Section 3.1}}, receivers SHOULD tolerate white space (CR, LF, space, and tab) in base64-encoded bodies; senders are not required to insert any white space.
 
 The `ucacaps`, `ucrlinfo`, `ucacerts`, and `userverkeygen` operations already return textual payloads and therefore do not require any additional transfer-encoding mechanism.
 
@@ -1132,6 +1132,7 @@ XiPKI:
 - `ucrlinfo`: `sha256sum` is computed over the CRL octets as returned by `ucrl`.
 - `ucrlinfo`: added ABNF for the response lines and field values; specified the length of `sha256sum`, CRL numbers longer than 64 bits, and repeated fields.
 - `application/pem-key-certificate-chain`: recommended `OneAsymmetricKey` v2 with the `publicKey` field, so that a receiver can check the key against the certificate for any key type.
+- Base64 transfer: senders SHOULD NOT (was MUST NOT) include a `Content-Transfer-Encoding` header, since receivers ignore it.
 
 ## Changes since -01
 {:numbered="false"}
