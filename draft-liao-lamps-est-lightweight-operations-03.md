@@ -202,7 +202,7 @@ On success, the EST server returns HTTP status 200 with:
 
 The EST server SHOULD use the canonical lowercase form defined in {{ucacaps-keywords}}.  The EST server MAY advertise additional, implementation-specific keywords not defined in this document.  EST clients MUST ignore any unknown keywords.
 
-If the EST server supports none of the capabilities listed in {{ucacaps-keywords}}, it SHOULD return an empty body.  An EST client that receives an empty body SHOULD interpret the response as if none of the capabilities are supported.  An EST client that receives an HTTP error response to a `ucacaps` request MUST treat the EST server as not supporting any of the operations defined in this document, and MUST fall back to the operations defined in {{RFC7030}}.  An EST client MAY repeat the `ucacaps` request at a later time, for example after a temporary error such as HTTP 503 (Service Unavailable).
+A conforming EST server supports the operations that {{RFC7030}} makes mandatory, so its response always lists at least `cacerts`, `simpleenroll`, and `simplereenroll` ({{ucacaps-keywords}}) and is never empty.  An EST client that receives an empty body SHOULD handle it in the same way as an HTTP error response.  An EST client that receives an HTTP error response to a `ucacaps` request MUST treat the EST server as not supporting any of the operations defined in this document, and MUST fall back to the operations defined in {{RFC7030}}.  An EST client MAY repeat the `ucacaps` request at a later time, for example after a temporary error such as HTTP 503 (Service Unavailable).
 
 ### Choice of Capability-List Format {#ucacaps-format-rationale}
 
@@ -1133,6 +1133,7 @@ XiPKI:
 - `ucrlinfo`: added ABNF for the response lines and field values; specified the length of `sha256sum`, CRL numbers longer than 64 bits, and repeated fields.
 - `application/pem-key-certificate-chain`: recommended `OneAsymmetricKey` v2 with the `publicKey` field, so that a receiver can check the key against the certificate for any key type.
 - Base64 transfer: senders SHOULD NOT (was MUST NOT) include a `Content-Transfer-Encoding` header, since receivers ignore it.
+- `ucacaps`: removed the empty response for a server that supports no capability, which contradicted the mandatory RFC 7030 keywords; an empty body is handled like an error response.
 
 ## Changes since -01
 {:numbered="false"}
