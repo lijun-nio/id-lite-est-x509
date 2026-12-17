@@ -361,7 +361,22 @@ GET /.well-known/est/<label>/ucrlinfo?dp=<dpname>
 GET /.well-known/est/<label>/ucrl?dp=<dpname>
 ~~~
 
-The value `<dpname>` is the base64url encoding without padding ({{RFC4648, Section 5}}) of the DER encoding of the `DistributionPointName` taken from the `distributionPoint` field of a `DistributionPoint` in the CDP extension of the certificate whose revocation status is to be checked.  The EST client does not need to parse the `DistributionPointName`; it copies its DER encoding unchanged.  If the CDP extension contains more than one `DistributionPoint` with a `distributionPoint` field, the EST client MAY use any of them.
+The value `<dpname>` is the base64url encoding without padding ({{RFC4648, Section 5}}) of the DER encoding of the `DistributionPointName` value carried in the `distributionPoint` field of a `DistributionPoint` in the CDP extension of the certificate whose revocation status is to be checked.  Because `DistributionPointName` is a CHOICE type, the `[0]` tag of the `distributionPoint` field ({{RFC5280, Section 4.2.1.13}}) is an explicit tag.  The encoded value is the content of that field, without the tag and length octets of the `[0]` tag.  The EST client does not need to parse the `DistributionPointName`; it copies these octets unchanged.  If the CDP extension contains more than one `DistributionPoint` with a `distributionPoint` field, the EST client MAY use any of them.
+
+For example, if the CDP extension contains a single `DistributionPoint` whose `distributionPoint` field holds the `fullName` URI "http://crl.example.com/ca1.crl", the values are as follows.  Both the `distributionPoint` field and the `DistributionPointName` start with the octet A0; the first "A0 22" is the tag and length of the `distributionPoint` field and is not part of `<dpname>`.
+
+~~~
+CDP extension value (hex):
+  30 26 30 24 A0 22 A0 20 86 1E 68 74 74 70 3A 2F 2F 63 72 6C
+  2E 65 78 61 6D 70 6C 65 2E 63 6F 6D 2F 63 61 31 2E 63 72 6C
+
+DER encoding of the DistributionPointName (hex):
+  A0 20 86 1E 68 74 74 70 3A 2F 2F 63 72 6C 2E 65 78 61 6D 70
+  6C 65 2E 63 6F 6D 2F 63 61 31 2E 63 72 6C
+
+<dpname>:
+  oCCGHmh0dHA6Ly9jcmwuZXhhbXBsZS5jb20vY2ExLmNybA
+~~~
 
 The EST server processes the `dp` parameter as follows:
 
@@ -1083,6 +1098,7 @@ XiPKI:
 - Added a section explaining why this document defines new operations rather than content negotiation on the RFC 7030 operations.
 - References: added RFC 6960 and RFC 9919; removed RFC 7228.
 - IANA: requested registration of the eight path segments in the "EST Well-Known URI Path Segments" registry.
+- `dp` parameter: clarified that the encoded value excludes the explicit `[0]` tag of the `distributionPoint` field, and added an example.
 
 ## Changes since -01
 {:numbered="false"}
