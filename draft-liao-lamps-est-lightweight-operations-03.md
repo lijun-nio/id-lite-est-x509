@@ -427,12 +427,14 @@ The defined fields are listed in {{tab-ucrlinfo-fields}}.  Date/time values are 
 
 | Field name   | Value                                                                                    | Presence                  |
 |---|---|---|
-| `sha256sum`  | Base64 encoding ({{RFC4648, Section 4}}, with padding) of the SHA-256 digest of the DER-encoded CRL; note that this is not the hexadecimal form | MUST                      |
+| `sha256sum`  | Base64 encoding ({{RFC4648, Section 4}}, with padding) of the SHA-256 digest of the CRL octets returned by `ucrl` (see below); note that this is not the hexadecimal form | MUST                      |
 | `issuer`     | Single-line Base64-encoded DER encoding of the CRL `issuer` field ({{RFC5280, Section 5.1.2.3}}) | MUST                      |
 | `thisupdate` | `thisUpdate` time of the CRL as Unix time (seconds since 1970-01-01T00:00:00Z) ({{RFC5280, Section 5.1.2.4}}) | MUST                      |
 | `nextupdate` | `nextUpdate` time of the CRL as Unix time (seconds since 1970-01-01T00:00:00Z) ({{RFC5280, Section 5.1.2.5}}) | MUST if present in CRL    |
 | `crlnumber`  | Decimal representation of the CRL Number extension value ({{RFC5280, Section 5.2.3}})  | MUST if present in CRL    |
 {: #tab-ucrlinfo-fields title="ucrlinfo Response Fields"}
+
+The `sha256sum` digest is computed over the CRL octets exactly as `ucrl` returns them for the same `<label>` and `dp` parameter, after base64 decoding.  An EST client that compares `sha256sum` with a CRL it holds computes the digest over the CRL octets it received, not over a re-encoding of the parsed CRL.  A re-encoding can differ from the received octets, for example for an indirect CRL, which the EST server returns unmodified ({{crl-indirect}}).
 
 Example response:
 
@@ -1103,6 +1105,7 @@ XiPKI:
 - IANA: requested registration of the eight path segments in the "EST Well-Known URI Path Segments" registry.
 - `dp` parameter: clarified that the encoded value excludes the explicit `[0]` tag of the `distributionPoint` field, and added an example.
 - Linking identity and POP: specified tls-exporter (RFC 9266) on TLS 1.3, where tls-unique is not defined.
+- `ucrlinfo`: `sha256sum` is computed over the CRL octets as returned by `ucrl`.
 
 ## Changes since -01
 {:numbered="false"}
