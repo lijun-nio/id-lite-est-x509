@@ -40,6 +40,7 @@ normative:
   RFC9925:
 
 informative:
+  I-D.ietf-lamps-attestation-freshness:
   RFC6838:
   RFC6960:
   RFC7925:
@@ -688,6 +689,22 @@ The `ucrl` operation returns the full CRL, which may be large.  EST servers SHOU
 
 # IANA Considerations {#iana}
 
+## EST Well-Known URI Path Segments {#iana-path-segments}
+
+IANA is requested to add the following entries to the "EST Well-Known URI Path Segments" registry within the "Enrollment over Secure Transport (EST)" registry group, which is established by {{I-D.ietf-lamps-attestation-freshness}}:
+
+| Path Segment | Description | Reference |
+|---|---|---|
+| ucacaps | EST Server Capability Discovery over HTTP | This document ({{ucacaps}}) |
+| ucacert | Distribution of the Issuing CA Certificate over HTTP | This document ({{ucacert}}) |
+| ucacerts | Distribution of CA Certificates over HTTP without CMS | This document ({{ucacerts}}) |
+| ucrlinfo | Metadata of the Current CRL over HTTP | This document ({{ucrlinfo}}) |
+| ucrl | Distribution of the Current CRL over HTTP | This document ({{ucrl}}) |
+| usimpleenroll | Enrollment of Clients over HTTP without CMS | This document ({{usimpleenroll}}) |
+| usimplereenroll | Re-enrollment of Clients over HTTP without CMS | This document ({{usimplereenroll}}) |
+| userverkeygen | Server-Side Key Generation over HTTP without CMS | This document ({{userverkeygen}}) |
+{: #tab-iana-path-segments title="EST Well-Known URI Path Segments Registrations"}
+
 ## Media Type Registration {#iana-media-type}
 
 IANA is requested to register the following media type in the "Media Types" registry, in the manner described in {{RFC6838}}.
@@ -1065,6 +1082,7 @@ XiPKI:
 - Introduction: rewrote the motivation (what the certs-only CMS wrapper does and does not provide, and the precedents in ACME and EST-coaps), and stated the scope with respect to certificate requests.
 - Added a section explaining why this document defines new operations rather than content negotiation on the RFC 7030 operations.
 - References: added RFC 6960 and RFC 9919; removed RFC 7228.
+- IANA: requested registration of the eight path segments in the "EST Well-Known URI Path Segments" registry.
 
 ## Changes since -01
 {:numbered="false"}
