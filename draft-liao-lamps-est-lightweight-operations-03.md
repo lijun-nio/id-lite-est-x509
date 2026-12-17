@@ -460,11 +460,11 @@ The `sha256sum` and `issuer` values are base64 encoded with padding ({{RFC4648, 
 
 An EST server MUST NOT send any of the fields defined in {{tab-ucrlinfo-fields}} more than once in a response.  An EST client MUST treat a response in which a defined field appears more than once as invalid.
 
-Example response:
+Example response, describing the CRL whose `ucrl` response body is shown in {{ucrl-response}}:
 
 ~~~
-sha256sum=fcWyNz1VMfF2wj4/ozla0+Aqj5s0c4fHkkjY8d26oF0=
-issuer=MIHxMQswCQYDVQQGEwJERTEP...
+sha256sum=Sr4bfy9ShSnEBB8VQPjLIsaczMhQI7fZm44mcQYpZko=
+issuer=MCcxEDAOBgNVBAoMB0V4YW1wbGUxEzARBgNVBAMMCkV4YW1wbGUgQ0E=
 thisupdate=1735732800
 nextupdate=1736337600
 crlnumber=42
@@ -505,6 +505,17 @@ On success, the EST server returns HTTP status 200 with:
 
 - Content-Type: `application/pkix-crl`
 - Body: The Base64 encoding of the DER-encoded X.509 CRL {{RFC5280}} of the target CA.
+
+Example response body, with line breaks added for display ({{cte}}).  The CRL is issued by "O=Example, CN=Example CA", has CRL number 42, and lists one certificate, serial number 0x1234, revoked for keyCompromise; the example response in {{ucrlinfo-response}} describes it.
+
+~~~
+MIIBBTCBrAIBATAKBggqhkjOPQQDAjAnMRAwDgYDVQQKDAdFeGFtcGxlMRMwEQYD
+VQQDDApFeGFtcGxlIENBFw0yNTAxMDExMjAwMDBaFw0yNTAxMDgxMjAwMDBaMCMw
+IQICEjQXDTI0MTIzMDEyMDAwMFowDDAKBgNVHRUEAwoBAaAvMC0wHwYDVR0jBBgw
+FoAUZzDbYrZcxlbom0Fu1ckAcj1IV7EwCgYDVR0UBAMCASowCgYIKoZIzj0EAwID
+SAAwRQIgLkyDBlfMg7e67dpddCq4g4miCoBsmidwrGPm183lyXkCIQCLZV+u8nHM
+dgoyQe4CsIbwwCxUTjnp6jSSRUCueZCfJg==
+~~~
 
 Successful `ucrl` responses SHOULD include HTTP caching metadata.  In particular, EST servers SHOULD include `Last-Modified`, `ETag`, `Expires`, and `Cache-Control` headers {{RFC9111}}.  When present, `Last-Modified` SHOULD reflect the CRL `thisUpdate` value, and `Expires` SHOULD reflect the CRL `nextUpdate` value.  The `Cache-Control` header SHOULD include the `public`, `no-transform`, and `must-revalidate` directives, and a `max-age` value chosen so that the response does not remain fresh beyond the CRL `nextUpdate` time.
 
@@ -913,8 +924,8 @@ EST Client                             EST Server
    |  HTTP/1.1 200 OK                       |
    |  Content-Type: text/plain              |
    |                                        |
-   |  sha256sum=fcWyNz...26oF0=             |
-   |  issuer=MIHxMQswCQYDVQQGEw...          |
+   |  sha256sum=Sr4bfy...YpZko=             |
+   |  issuer=MCcxEDAOBgNVBAoMB0V4...        |
    |  thisupdate=1735732800                 |
    |  nextupdate=1736337600                 |
    |  crlnumber=42                          |
@@ -1135,6 +1146,7 @@ XiPKI:
 - Base64 transfer: senders SHOULD NOT (was MUST NOT) include a `Content-Transfer-Encoding` header, since receivers ignore it.
 - `ucacaps`: removed the empty response for a server that supports no capability, which contradicted the mandatory RFC 7030 keywords; an empty body is handled like an error response.
 - References: replaced RFC 6402, which RFC 10002 obsoletes, for `id-cmc-changeSubjectName`.
+- Examples: replaced the abridged `ucrlinfo` example with complete values, and added a `ucrl` response body for the same CRL.
 
 ## Changes since -01
 {:numbered="false"}
