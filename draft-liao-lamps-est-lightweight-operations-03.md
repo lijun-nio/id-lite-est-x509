@@ -655,11 +655,11 @@ The private key is protected only by the TLS channel; no additional encryption i
 
 A body of media type `application/pem-key-certificate-chain` is a sequence of PEM textual encodings that MUST conform to the strict textual encoding defined in {{RFC7468, Section 3}}.  In particular, explanatory text before, between, or after the encapsulation boundaries is not permitted.  The body consists of the following blocks, in this order:
 
-1. Exactly one block with the label `PRIVATE KEY` ({{RFC7468, Section 10}}), containing the DER-encoded `OneAsymmetricKey` (PKCS#8) structure {{RFC5958}} of the private key.
+1. Exactly one block with the label `PRIVATE KEY` ({{RFC7468, Section 10}}), containing the DER-encoded `OneAsymmetricKey` (PKCS#8) structure {{RFC5958}} of the private key.  The sender SHOULD use version v2 of `OneAsymmetricKey` with the `publicKey` field present ({{RFC5958, Section 2}}).
 
 2. One or more blocks with the label `CERTIFICATE` ({{RFC7468, Section 5}}), each containing a DER-encoded X.509 certificate {{RFC5280}}.  The first certificate MUST be the end-entity certificate for the public key corresponding to the private key in the first block.  Each following certificate SHOULD directly certify the one preceding it.  The certificate of the trust anchor MAY be omitted.
 
-The `PRIVATE KEY` block MUST NOT be encrypted.  Receivers MUST reject a body that does not start with a `PRIVATE KEY` block, that contains more than one `PRIVATE KEY` block, or that contains no `CERTIFICATE` block.  Receivers SHOULD verify that the public key in the first certificate matches the private key.
+The `PRIVATE KEY` block MUST NOT be encrypted.  Receivers MUST reject a body that does not start with a `PRIVATE KEY` block, that contains more than one `PRIVATE KEY` block, or that contains no `CERTIFICATE` block.  Receivers SHOULD verify that the public key in the first certificate matches the private key.  When the `publicKey` field is present, a receiver can do this for any key type by comparing the algorithm OID and the `publicKey` octets with the algorithm OID and the `subjectPublicKey` octets in the `subjectPublicKeyInfo` of the first certificate.  Without the `publicKey` field, the check needs a key-type-specific operation, such as deriving the public key from the private key or signing and verifying a test message, which not every key type supports; for example, a key-encapsulation key cannot sign.
 
 The certificate blocks follow the same conventions as `application/pem-certificate-chain` ({{RFC8555, Section 9.1}}); a receiver can therefore process the certificate part of the body with existing code for that media type after removing the leading `PRIVATE KEY` block.
 
@@ -1131,6 +1131,7 @@ XiPKI:
 - Linking identity and POP: specified tls-exporter (RFC 9266) on TLS 1.3, where tls-unique is not defined.
 - `ucrlinfo`: `sha256sum` is computed over the CRL octets as returned by `ucrl`.
 - `ucrlinfo`: added ABNF for the response lines and field values; specified the length of `sha256sum`, CRL numbers longer than 64 bits, and repeated fields.
+- `application/pem-key-certificate-chain`: recommended `OneAsymmetricKey` v2 with the `publicKey` field, so that a receiver can check the key against the certificate for any key type.
 
 ## Changes since -01
 {:numbered="false"}
