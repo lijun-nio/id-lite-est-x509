@@ -22,6 +22,7 @@ normative:
   RFC2585:
   RFC2986:
   RFC4648:
+  RFC5234:
   RFC5280:
   RFC5652:
   RFC5958:
@@ -435,6 +436,29 @@ The defined fields are listed in {{tab-ucrlinfo-fields}}.  Date/time values are 
 {: #tab-ucrlinfo-fields title="ucrlinfo Response Fields"}
 
 The `sha256sum` digest is computed over the CRL octets exactly as `ucrl` returns them for the same `<label>` and `dp` parameter, after base64 decoding.  An EST client that compares `sha256sum` with a CRL it holds computes the digest over the CRL octets it received, not over a re-encoding of the parsed CRL.  A re-encoding can differ from the received octets, for example for an indirect CRL, which the EST server returns unmodified ({{crl-indirect}}).
+
+Each line of the response has the following syntax, in ABNF ({{RFC5234}}) using its core rules, with the values of the defined fields as shown:
+
+~~~ abnf
+field-line       = field-name "=" field-value
+field-name       = 1*(%x21-3C / %x3E-7E) ; VCHAR except "="
+field-value      = *(VCHAR / WSP)
+
+sha256sum-value  = 43base64-char "="
+issuer-value     = base64-text
+thisupdate-value = uint
+nextupdate-value = uint
+crlnumber-value  = uint
+
+uint             = "0" / (%x31-39 *DIGIT) ; no sign, no leading zeros
+base64-text      = *(4base64-char)
+                   [2base64-char "==" / 3base64-char "="]
+base64-char      = ALPHA / DIGIT / "+" / "/"
+~~~
+
+The `sha256sum` and `issuer` values are base64 encoded with padding ({{RFC4648, Section 4}}) on a single line, without white space.  A `sha256sum` value is therefore 44 characters long and decodes to 32 octets; an EST client MUST reject a value that does not.  A CRL number can be up to 20 octets long ({{RFC5280, Section 5.2.3}}), which exceeds the range of a 64-bit integer; EST clients MUST be able to process such values.  Because `uint` has no leading zeros, two CRL numbers can be compared as strings: a longer string is the larger number, and strings of equal length compare in character order.
+
+An EST server MUST NOT send any of the fields defined in {{tab-ucrlinfo-fields}} more than once in a response.  An EST client MUST treat a response in which a defined field appears more than once as invalid.
 
 Example response:
 
@@ -1106,6 +1130,7 @@ XiPKI:
 - `dp` parameter: clarified that the encoded value excludes the explicit `[0]` tag of the `distributionPoint` field, and added an example.
 - Linking identity and POP: specified tls-exporter (RFC 9266) on TLS 1.3, where tls-unique is not defined.
 - `ucrlinfo`: `sha256sum` is computed over the CRL octets as returned by `ucrl`.
+- `ucrlinfo`: added ABNF for the response lines and field values; specified the length of `sha256sum`, CRL numbers longer than 64 bits, and repeated fields.
 
 ## Changes since -01
 {:numbered="false"}
