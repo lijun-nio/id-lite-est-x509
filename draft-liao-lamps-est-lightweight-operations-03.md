@@ -27,7 +27,6 @@ normative:
   RFC5652:
   RFC5958:
   RFC5967:
-  RFC6402:
   RFC7030:
   RFC7468:
   RFC8295:
@@ -40,6 +39,7 @@ normative:
   RFC9810:
   RFC9908:
   RFC9925:
+  RFC10002:
 
 informative:
   I-D.ietf-lamps-attestation-freshness:
@@ -575,7 +575,7 @@ Content-Type: application/pkcs10
 <Base64-encoded DER CSR>
 ~~~
 
-Re-enrollment processing follows {{RFC7030, Section 4.2.2}}, including the optional use of the `id-cmc-changeSubjectName` attribute ({{RFC6402, Section 2.8}}) to request a different subject name (see {{subject-name-validation}}).
+Re-enrollment processing follows {{RFC7030, Section 4.2.2}}, including the optional use of the `id-cmc-changeSubjectName` attribute ({{RFC10002, Section 7.1}}) to request a different subject name (see {{subject-name-validation}}).
 
 ### Response {#usimplereenroll-response}
 
@@ -717,7 +717,7 @@ The `ucacert` operation returns only the issuing CA certificate.  An EST client 
 
 The `usimplereenroll` operation identifies the certificate to be renewed by the subject DN (and optionally SAN) carried in the CSR, consistent with {{RFC7030, Section 4.2.2}}.  EST servers MUST ensure that the authenticated requester is authorized to renew the certificate identified by that subject identity.
 
-When the `id-cmc-changeSubjectName` attribute ({{RFC6402, Section 2.8}}) is present in the CSR, the EST server MUST validate that the requested new subject DN and SAN values are within the policy permitted for the authenticated requester and the selected certificate profile.
+When the `id-cmc-changeSubjectName` attribute ({{RFC10002, Section 7.1}}) is present in the CSR, the EST server MUST validate that the requested new subject DN and SAN values are within the policy permitted for the authenticated requester and the selected certificate profile.
 
 ## Capability Discovery Security {#capability-discovery-security}
 
@@ -1134,6 +1134,7 @@ XiPKI:
 - `application/pem-key-certificate-chain`: recommended `OneAsymmetricKey` v2 with the `publicKey` field, so that a receiver can check the key against the certificate for any key type.
 - Base64 transfer: senders SHOULD NOT (was MUST NOT) include a `Content-Transfer-Encoding` header, since receivers ignore it.
 - `ucacaps`: removed the empty response for a server that supports no capability, which contradicted the mandatory RFC 7030 keywords; an empty body is handled like an error response.
+- References: replaced RFC 6402, which RFC 10002 obsoletes, for `id-cmc-changeSubjectName`.
 
 ## Changes since -01
 {:numbered="false"}
