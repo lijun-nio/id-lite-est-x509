@@ -22,11 +22,11 @@ normative:
   RFC2585:
   RFC2986:
   RFC4648:
+  RFC5234:
   RFC5280:
   RFC5652:
   RFC5958:
   RFC5967:
-  RFC6402:
   RFC7030:
   RFC7468:
   RFC8295:
@@ -35,16 +35,21 @@ normative:
   RFC8951:
   RFC9110:
   RFC9111:
+  RFC9266:
   RFC9810:
   RFC9908:
   RFC9925:
+  RFC10002:
 
 informative:
+  I-D.ietf-lamps-attestation-freshness:
+  RFC5929:
   RFC6838:
   RFC6960:
   RFC7925:
   RFC7942:
   RFC9148:
+  RFC9846:
   RFC9919:
 
 --- abstract
@@ -156,7 +161,7 @@ Consistent with {{RFC8951, Section 3}}, the operations defined in this document 
 
 For POST operations that submit a PKCS#10 CSR, the request body MUST be the base64 encoding ({{RFC4648, Section 4}}) of the DER-encoded PKCS#10 object.
 
-Senders MUST NOT include a `Content-Transfer-Encoding` header.  Receivers MUST ignore any `Content-Transfer-Encoding` header that is present.  As specified in {{RFC8951, Section 3.1}}, receivers SHOULD tolerate white space (CR, LF, space, and tab) in base64-encoded bodies; senders are not required to insert any white space.
+Senders SHOULD NOT include a `Content-Transfer-Encoding` header.  Receivers MUST ignore any `Content-Transfer-Encoding` header that is present, as {{RFC8951, Section 3}} requires, so a sender that reuses request code written for {{RFC7030}} and still includes the header remains interoperable.  As specified in {{RFC8951, Section 3.1}}, receivers SHOULD tolerate white space (CR, LF, space, and tab) in base64-encoded bodies; senders are not required to insert any white space.
 
 The `ucacaps`, `ucrlinfo`, `ucacerts`, and `userverkeygen` operations already return textual payloads and therefore do not require any additional transfer-encoding mechanism.
 
@@ -197,7 +202,7 @@ On success, the EST server returns HTTP status 200 with:
 
 The EST server SHOULD use the canonical lowercase form defined in {{ucacaps-keywords}}.  The EST server MAY advertise additional, implementation-specific keywords not defined in this document.  EST clients MUST ignore any unknown keywords.
 
-If the EST server supports none of the capabilities listed in {{ucacaps-keywords}}, it SHOULD return an empty body.  An EST client that receives an empty body SHOULD interpret the response as if none of the capabilities are supported.  An EST client that receives an HTTP error response to a `ucacaps` request MUST treat the EST server as not supporting any of the operations defined in this document, and MUST fall back to the operations defined in {{RFC7030}}.  An EST client MAY repeat the `ucacaps` request at a later time, for example after a temporary error such as HTTP 503 (Service Unavailable).
+A conforming EST server supports the operations that {{RFC7030}} makes mandatory, so its response always lists at least `cacerts`, `simpleenroll`, and `simplereenroll` ({{ucacaps-keywords}}) and is never empty.  An EST client that receives an empty body SHOULD handle it in the same way as an HTTP error response.  An EST client that receives an HTTP error response to a `ucacaps` request MUST treat the EST server as not supporting any of the operations defined in this document, and MUST fall back to the operations defined in {{RFC7030}}.  An EST client MAY repeat the `ucacaps` request at a later time, for example after a temporary error such as HTTP 503 (Service Unavailable).
 
 ### Choice of Capability-List Format {#ucacaps-format-rationale}
 
@@ -360,7 +365,22 @@ GET /.well-known/est/<label>/ucrlinfo?dp=<dpname>
 GET /.well-known/est/<label>/ucrl?dp=<dpname>
 ~~~
 
-The value `<dpname>` is the base64url encoding without padding ({{RFC4648, Section 5}}) of the DER encoding of the `DistributionPointName` taken from the `distributionPoint` field of a `DistributionPoint` in the CDP extension of the certificate whose revocation status is to be checked.  The EST client does not need to parse the `DistributionPointName`; it copies its DER encoding unchanged.  If the CDP extension contains more than one `DistributionPoint` with a `distributionPoint` field, the EST client MAY use any of them.
+The value `<dpname>` is the base64url encoding without padding ({{RFC4648, Section 5}}) of the DER encoding of the `DistributionPointName` value carried in the `distributionPoint` field of a `DistributionPoint` in the CDP extension of the certificate whose revocation status is to be checked.  Because `DistributionPointName` is a CHOICE type, the `[0]` tag of the `distributionPoint` field ({{RFC5280, Section 4.2.1.13}}) is an explicit tag.  The encoded value is the content of that field, without the tag and length octets of the `[0]` tag.  The EST client does not need to parse the `DistributionPointName`; it copies these octets unchanged.  If the CDP extension contains more than one `DistributionPoint` with a `distributionPoint` field, the EST client MAY use any of them.
+
+For example, if the CDP extension contains a single `DistributionPoint` whose `distributionPoint` field holds the `fullName` URI "http://crl.example.com/ca1.crl", the values are as follows.  Both the `distributionPoint` field and the `DistributionPointName` start with the octet A0; the first "A0 22" is the tag and length of the `distributionPoint` field and is not part of `<dpname>`.
+
+~~~
+CDP extension value (hex):
+  30 26 30 24 A0 22 A0 20 86 1E 68 74 74 70 3A 2F 2F 63 72 6C
+  2E 65 78 61 6D 70 6C 65 2E 63 6F 6D 2F 63 61 31 2E 63 72 6C
+
+DER encoding of the DistributionPointName (hex):
+  A0 20 86 1E 68 74 74 70 3A 2F 2F 63 72 6C 2E 65 78 61 6D 70
+  6C 65 2E 63 6F 6D 2F 63 61 31 2E 63 72 6C
+
+<dpname>:
+  oCCGHmh0dHA6Ly9jcmwuZXhhbXBsZS5jb20vY2ExLmNybA
+~~~
 
 The EST server processes the `dp` parameter as follows:
 
@@ -408,18 +428,43 @@ The defined fields are listed in {{tab-ucrlinfo-fields}}.  Date/time values are 
 
 | Field name   | Value                                                                                    | Presence                  |
 |---|---|---|
-| `sha256sum`  | Base64 encoding ({{RFC4648, Section 4}}, with padding) of the SHA-256 digest of the DER-encoded CRL; note that this is not the hexadecimal form | MUST                      |
+| `sha256sum`  | Base64 encoding ({{RFC4648, Section 4}}, with padding) of the SHA-256 digest of the CRL octets returned by `ucrl` (see below); note that this is not the hexadecimal form | MUST                      |
 | `issuer`     | Single-line Base64-encoded DER encoding of the CRL `issuer` field ({{RFC5280, Section 5.1.2.3}}) | MUST                      |
 | `thisupdate` | `thisUpdate` time of the CRL as Unix time (seconds since 1970-01-01T00:00:00Z) ({{RFC5280, Section 5.1.2.4}}) | MUST                      |
 | `nextupdate` | `nextUpdate` time of the CRL as Unix time (seconds since 1970-01-01T00:00:00Z) ({{RFC5280, Section 5.1.2.5}}) | MUST if present in CRL    |
 | `crlnumber`  | Decimal representation of the CRL Number extension value ({{RFC5280, Section 5.2.3}})  | MUST if present in CRL    |
 {: #tab-ucrlinfo-fields title="ucrlinfo Response Fields"}
 
-Example response:
+The `sha256sum` digest is computed over the CRL octets exactly as `ucrl` returns them for the same `<label>` and `dp` parameter, after base64 decoding.  An EST client that compares `sha256sum` with a CRL it holds computes the digest over the CRL octets it received, not over a re-encoding of the parsed CRL.  A re-encoding can differ from the received octets, for example for an indirect CRL, which the EST server returns unmodified ({{crl-indirect}}).
+
+Each line of the response has the following syntax, in ABNF ({{RFC5234}}) using its core rules, with the values of the defined fields as shown:
+
+~~~ abnf
+field-line       = field-name "=" field-value
+field-name       = 1*(%x21-3C / %x3E-7E) ; VCHAR except "="
+field-value      = *(VCHAR / WSP)
+
+sha256sum-value  = 43base64-char "="
+issuer-value     = base64-text
+thisupdate-value = uint
+nextupdate-value = uint
+crlnumber-value  = uint
+
+uint             = "0" / (%x31-39 *DIGIT) ; no sign, no leading zeros
+base64-text      = *(4base64-char)
+                   [2base64-char "==" / 3base64-char "="]
+base64-char      = ALPHA / DIGIT / "+" / "/"
+~~~
+
+The `sha256sum` and `issuer` values are base64 encoded with padding ({{RFC4648, Section 4}}) on a single line, without white space.  A `sha256sum` value is therefore 44 characters long and decodes to 32 octets; an EST client MUST reject a value that does not.  A CRL number can be up to 20 octets long ({{RFC5280, Section 5.2.3}}), which exceeds the range of a 64-bit integer; EST clients MUST be able to process such values.  Because `uint` has no leading zeros, two CRL numbers can be compared as strings: a longer string is the larger number, and strings of equal length compare in character order.
+
+An EST server MUST NOT send any of the fields defined in {{tab-ucrlinfo-fields}} more than once in a response.  An EST client MUST treat a response in which a defined field appears more than once as invalid.
+
+Example response, describing the CRL whose `ucrl` response body is shown in {{ucrl-response}}:
 
 ~~~
-sha256sum=fcWyNz1VMfF2wj4/ozla0+Aqj5s0c4fHkkjY8d26oF0=
-issuer=MIHxMQswCQYDVQQGEwJERTEP...
+sha256sum=Sr4bfy9ShSnEBB8VQPjLIsaczMhQI7fZm44mcQYpZko=
+issuer=MCcxEDAOBgNVBAoMB0V4YW1wbGUxEzARBgNVBAMMCkV4YW1wbGUgQ0E=
 thisupdate=1735732800
 nextupdate=1736337600
 crlnumber=42
@@ -461,6 +506,17 @@ On success, the EST server returns HTTP status 200 with:
 - Content-Type: `application/pkix-crl`
 - Body: The Base64 encoding of the DER-encoded X.509 CRL {{RFC5280}} of the target CA.
 
+Example response body, with line breaks added for display ({{cte}}).  The CRL is issued by "O=Example, CN=Example CA", has CRL number 42, and lists one certificate, serial number 0x1234, revoked for keyCompromise; the example response in {{ucrlinfo-response}} describes it.
+
+~~~
+MIIBBTCBrAIBATAKBggqhkjOPQQDAjAnMRAwDgYDVQQKDAdFeGFtcGxlMRMwEQYD
+VQQDDApFeGFtcGxlIENBFw0yNTAxMDExMjAwMDBaFw0yNTAxMDgxMjAwMDBaMCMw
+IQICEjQXDTI0MTIzMDEyMDAwMFowDDAKBgNVHRUEAwoBAaAvMC0wHwYDVR0jBBgw
+FoAUZzDbYrZcxlbom0Fu1ckAcj1IV7EwCgYDVR0UBAMCASowCgYIKoZIzj0EAwID
+SAAwRQIgLkyDBlfMg7e67dpddCq4g4miCoBsmidwrGPm183lyXkCIQCLZV+u8nHM
+dgoyQe4CsIbwwCxUTjnp6jSSRUCueZCfJg==
+~~~
+
 Successful `ucrl` responses SHOULD include HTTP caching metadata.  In particular, EST servers SHOULD include `Last-Modified`, `ETag`, `Expires`, and `Cache-Control` headers {{RFC9111}}.  When present, `Last-Modified` SHOULD reflect the CRL `thisUpdate` value, and `Expires` SHOULD reflect the CRL `nextUpdate` value.  The `Cache-Control` header SHOULD include the `public`, `no-transform`, and `must-revalidate` directives, and a `max-age` value chosen so that the response does not remain fresh beyond the CRL `nextUpdate` time.
 
 If no current CRL is available, the EST server MUST return HTTP status 503 (Service Unavailable).  The server MAY include a `Retry-After` header to indicate when the CRL is expected to become available.
@@ -477,9 +533,9 @@ The enrollment operations defined in this section (`usimpleenroll`, `usimplereen
 
 Unless stated otherwise, the enrollment operations defined in this section follow the processing rules of the corresponding operations in {{RFC7030}}.  In particular:
 
-- Linking identity and POP: {{RFC7030, Section 3.5}} applies to `usimpleenroll` and `usimplereenroll`.  EST clients SHOULD include the tls-unique value in the challenge-password attribute of the CSR, and if it is present, the EST server MUST verify it.  The EST server MAY reject requests without this information, as indicated by server policy.  This mechanism does not apply to `userverkeygen`, whose CSR carries no PoP signature ({{userverkeygen-request}}).
+- Linking identity and POP: {{RFC7030, Section 3.5}} applies to `usimpleenroll` and `usimplereenroll`, with one change for TLS 1.3.  The tls-unique channel binding ({{RFC5929}}) that RFC 7030 uses is not defined for TLS 1.3 ({{RFC9846, Appendix C.5}}).  On a TLS 1.3 connection, the tls-exporter channel binding ({{RFC9266, Section 2}}) is used instead of tls-unique; it is base64 encoded and placed in the challenge-password attribute in the same way as the tls-unique value in {{RFC7030, Section 3.5}}.  This is the approach that {{RFC9148, Section 3}} takes for DTLS 1.3.  In this document, "channel binding value" means the tls-unique value on a TLS 1.2 connection and the tls-exporter value on a TLS 1.3 connection.  EST clients SHOULD include the channel binding value in the challenge-password attribute of the CSR, and if it is present, the EST server MUST verify it.  The EST server MAY reject requests without this information, as indicated by server policy.  This mechanism does not apply to `userverkeygen`, whose CSR carries no PoP signature ({{userverkeygen-request}}).
 
-- Deferred processing: As specified in {{RFC7030, Section 4.2.3}}, an EST server MAY respond with HTTP 202 (Accepted) when the request has been accepted for processing but the certificate is not yet available, for example because manual approval is required.  The response MUST include a `Retry-After` header field ({{RFC9110, Section 10.2.3}}).  The EST client MUST wait at least the specified time before repeating the same request, and the EST server is responsible for maintaining the state needed to recognize the repeated request.  If the CSR includes tls-unique information and the client repeats the request in a new TLS session, the CSR has to be recreated as described in {{RFC7030, Section 4.2.3}}.
+- Deferred processing: As specified in {{RFC7030, Section 4.2.3}}, an EST server MAY respond with HTTP 202 (Accepted) when the request has been accepted for processing but the certificate is not yet available, for example because manual approval is required.  The response MUST include a `Retry-After` header field ({{RFC9110, Section 10.2.3}}).  The EST client MUST wait at least the specified time before repeating the same request, and the EST server is responsible for maintaining the state needed to recognize the repeated request.  If the CSR includes a channel binding value and the client repeats the request in a new TLS session, the CSR has to be recreated as described in {{RFC7030, Section 4.2.3}}.
 
 - Error responses: As specified in {{RFC7030, Section 4.2.3}}, the EST server MUST answer with a suitable 4xx or 5xx HTTP status code when a problem occurs.  Because the operations in this document are intended for EST clients that do not implement CMS, the EST server SHOULD NOT convey errors as a CMC Simple PKI Response.  Instead, the response body SHOULD be a human-readable error message with the Content-Type `text/plain`, describing why the request was rejected.
 
@@ -530,7 +586,7 @@ Content-Type: application/pkcs10
 <Base64-encoded DER CSR>
 ~~~
 
-Re-enrollment processing follows {{RFC7030, Section 4.2.2}}, including the optional use of the `id-cmc-changeSubjectName` attribute ({{RFC6402, Section 2.8}}) to request a different subject name (see {{subject-name-validation}}).
+Re-enrollment processing follows {{RFC7030, Section 4.2.2}}, including the optional use of the `id-cmc-changeSubjectName` attribute ({{RFC10002, Section 7.1}}) to request a different subject name (see {{subject-name-validation}}).
 
 ### Response {#usimplereenroll-response}
 
@@ -610,11 +666,11 @@ The private key is protected only by the TLS channel; no additional encryption i
 
 A body of media type `application/pem-key-certificate-chain` is a sequence of PEM textual encodings that MUST conform to the strict textual encoding defined in {{RFC7468, Section 3}}.  In particular, explanatory text before, between, or after the encapsulation boundaries is not permitted.  The body consists of the following blocks, in this order:
 
-1. Exactly one block with the label `PRIVATE KEY` ({{RFC7468, Section 10}}), containing the DER-encoded `OneAsymmetricKey` (PKCS#8) structure {{RFC5958}} of the private key.
+1. Exactly one block with the label `PRIVATE KEY` ({{RFC7468, Section 10}}), containing the DER-encoded `OneAsymmetricKey` (PKCS#8) structure {{RFC5958}} of the private key.  The sender SHOULD use version v2 of `OneAsymmetricKey` with the `publicKey` field present ({{RFC5958, Section 2}}).
 
 2. One or more blocks with the label `CERTIFICATE` ({{RFC7468, Section 5}}), each containing a DER-encoded X.509 certificate {{RFC5280}}.  The first certificate MUST be the end-entity certificate for the public key corresponding to the private key in the first block.  Each following certificate SHOULD directly certify the one preceding it.  The certificate of the trust anchor MAY be omitted.
 
-The `PRIVATE KEY` block MUST NOT be encrypted.  Receivers MUST reject a body that does not start with a `PRIVATE KEY` block, that contains more than one `PRIVATE KEY` block, or that contains no `CERTIFICATE` block.  Receivers SHOULD verify that the public key in the first certificate matches the private key.
+The `PRIVATE KEY` block MUST NOT be encrypted.  Receivers MUST reject a body that does not start with a `PRIVATE KEY` block, that contains more than one `PRIVATE KEY` block, or that contains no `CERTIFICATE` block.  Receivers SHOULD verify that the public key in the first certificate matches the private key.  When the `publicKey` field is present, a receiver can do this for any key type by comparing the algorithm OID and the `publicKey` octets with the algorithm OID and the `subjectPublicKey` octets in the `subjectPublicKeyInfo` of the first certificate.  Without the `publicKey` field, the check needs a key-type-specific operation, such as deriving the public key from the private key or signing and verifying a test message, which not every key type supports; for example, a key-encapsulation key cannot sign.
 
 The certificate blocks follow the same conventions as `application/pem-certificate-chain` ({{RFC8555, Section 9.1}}); a receiver can therefore process the certificate part of the body with existing code for that media type after removing the leading `PRIVATE KEY` block.
 
@@ -672,7 +728,7 @@ The `ucacert` operation returns only the issuing CA certificate.  An EST client 
 
 The `usimplereenroll` operation identifies the certificate to be renewed by the subject DN (and optionally SAN) carried in the CSR, consistent with {{RFC7030, Section 4.2.2}}.  EST servers MUST ensure that the authenticated requester is authorized to renew the certificate identified by that subject identity.
 
-When the `id-cmc-changeSubjectName` attribute ({{RFC6402, Section 2.8}}) is present in the CSR, the EST server MUST validate that the requested new subject DN and SAN values are within the policy permitted for the authenticated requester and the selected certificate profile.
+When the `id-cmc-changeSubjectName` attribute ({{RFC10002, Section 7.1}}) is present in the CSR, the EST server MUST validate that the requested new subject DN and SAN values are within the policy permitted for the authenticated requester and the selected certificate profile.
 
 ## Capability Discovery Security {#capability-discovery-security}
 
@@ -687,6 +743,22 @@ EST clients that obtain the `ucacaps` response via a TLS session in which the se
 The `ucrl` operation returns the full CRL, which may be large.  EST servers SHOULD implement rate limiting and response size limits to prevent resource exhaustion from concurrent CRL download requests.  EST clients SHOULD call `ucrlinfo` before `ucrl` to determine whether the locally cached CRL is still current.  If the `crlnumber`, `nextupdate`, or `sha256sum` fields indicate no change since the last download, the client SHOULD refrain from issuing a `ucrl` request.  EST clients that cache the CRL locally SHOULD use the `nextupdate` field from `ucrlinfo` (or from the cached CRL itself) to determine when to refresh, and SHOULD NOT poll more frequently than necessary.  EST servers SHOULD limit the accepted length of the `dp` query parameter ({{crl-partitioned}}) and SHOULD reject longer values with HTTP 414 (URI Too Long) or 400 (Bad Request).
 
 # IANA Considerations {#iana}
+
+## EST Well-Known URI Path Segments {#iana-path-segments}
+
+IANA is requested to add the following entries to the "EST Well-Known URI Path Segments" registry within the "Enrollment over Secure Transport (EST)" registry group, which is established by {{I-D.ietf-lamps-attestation-freshness}}:
+
+| Path Segment | Description | Reference |
+|---|---|---|
+| ucacaps | EST Server Capability Discovery over HTTP | This document ({{ucacaps}}) |
+| ucacert | Distribution of the Issuing CA Certificate over HTTP | This document ({{ucacert}}) |
+| ucacerts | Distribution of CA Certificates over HTTP without CMS | This document ({{ucacerts}}) |
+| ucrlinfo | Metadata of the Current CRL over HTTP | This document ({{ucrlinfo}}) |
+| ucrl | Distribution of the Current CRL over HTTP | This document ({{ucrl}}) |
+| usimpleenroll | Enrollment of Clients over HTTP without CMS | This document ({{usimpleenroll}}) |
+| usimplereenroll | Re-enrollment of Clients over HTTP without CMS | This document ({{usimplereenroll}}) |
+| userverkeygen | Server-Side Key Generation over HTTP without CMS | This document ({{userverkeygen}}) |
+{: #tab-iana-path-segments title="EST Well-Known URI Path Segments Registrations"}
 
 ## Media Type Registration {#iana-media-type}
 
@@ -852,8 +924,8 @@ EST Client                             EST Server
    |  HTTP/1.1 200 OK                       |
    |  Content-Type: text/plain              |
    |                                        |
-   |  sha256sum=fcWyNz...26oF0=             |
-   |  issuer=MIHxMQswCQYDVQQGEw...          |
+   |  sha256sum=Sr4bfy...YpZko=             |
+   |  issuer=MCcxEDAOBgNVBAoMB0V4...        |
    |  thisupdate=1735732800                 |
    |  nextupdate=1736337600                 |
    |  crlnumber=42                          |
@@ -1065,6 +1137,16 @@ XiPKI:
 - Introduction: rewrote the motivation (what the certs-only CMS wrapper does and does not provide, and the precedents in ACME and EST-coaps), and stated the scope with respect to certificate requests.
 - Added a section explaining why this document defines new operations rather than content negotiation on the RFC 7030 operations.
 - References: added RFC 6960 and RFC 9919; removed RFC 7228.
+- IANA: requested registration of the eight path segments in the "EST Well-Known URI Path Segments" registry.
+- `dp` parameter: clarified that the encoded value excludes the explicit `[0]` tag of the `distributionPoint` field, and added an example.
+- Linking identity and POP: specified tls-exporter (RFC 9266) on TLS 1.3, where tls-unique is not defined.
+- `ucrlinfo`: `sha256sum` is computed over the CRL octets as returned by `ucrl`.
+- `ucrlinfo`: added ABNF for the response lines and field values; specified the length of `sha256sum`, CRL numbers longer than 64 bits, and repeated fields.
+- `application/pem-key-certificate-chain`: recommended `OneAsymmetricKey` v2 with the `publicKey` field, so that a receiver can check the key against the certificate for any key type.
+- Base64 transfer: senders SHOULD NOT (was MUST NOT) include a `Content-Transfer-Encoding` header, since receivers ignore it.
+- `ucacaps`: removed the empty response for a server that supports no capability, which contradicted the mandatory RFC 7030 keywords; an empty body is handled like an error response.
+- References: replaced RFC 6402, which RFC 10002 obsoletes, for `id-cmc-changeSubjectName`.
+- Examples: replaced the abridged `ucrlinfo` example with complete values, and added a `ucrl` response body for the same CRL.
 
 ## Changes since -01
 {:numbered="false"}
